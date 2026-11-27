@@ -7253,7 +7253,6 @@ var require_dist = __commonJS({
 
 // src/server.mjs
 import fs from "node:fs/promises";
-import fsSync from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFile } from "node:child_process";
@@ -21572,23 +21571,10 @@ var StdioServerTransport = class {
 // src/server.mjs
 var execFileAsync = promisify(execFile);
 var __dirname = path.dirname(fileURLToPath(import.meta.url));
-var APP_URI = "ui://agy-mac-finder/app.html";
+var APP_URI = "ui://agy-mac-finder/bar.html";
 var APP_HTML_PATH = process.env.AGY_MAC_FINDER_APP_HTML || path.resolve(__dirname, "../ui/app.html");
-var BRAIN_DIR = path.join(os.homedir(), ".gemini", "antigravity", "brain");
-var SKIP_ARTIFACT_PATTERNS = [
-  /\.metadata\.json$/i,
-  /\.resolved(\.\d+)?$/i,
-  /^\./
-];
-var SKIP_DIR_NAMES = /* @__PURE__ */ new Set([
-  ".system_generated",
-  "browser_sandbox",
-  "node_modules",
-  ".git",
-  ".DS_Store"
-]);
 function expandHome(p) {
-  if (!p) return os.homedir();
+  if (!p) return "";
   const trimmed = p.trim();
   if (trimmed === "~") return os.homedir();
   if (trimmed.startsWith("~/")) return path.join(os.homedir(), trimmed.slice(2));
@@ -21603,114 +21589,43 @@ function expandHome(p) {
 }
 async function ensureExists(targetPath) {
   const resolved = expandHome(targetPath);
+  if (!resolved) throw new Error("\u6587\u4EF6\u8DEF\u5F84\u4E3A\u7A7A");
   const stat = await fs.stat(resolved);
   return { resolved, stat };
 }
-async function listRecentArtifacts(query = "", limit = 80) {
-  const results = [];
-  if (!fsSync.existsSync(BRAIN_DIR)) return results;
-  let convDirs = [];
-  try {
-    convDirs = await fs.readdir(BRAIN_DIR, { withFileTypes: true });
-  } catch {
-    return results;
-  }
-  const q = query.trim().toLowerCase();
-  async function scanDir(dirPath, convId, depth) {
-    if (depth > 3) return;
-    let entries;
-    try {
-      entries = await fs.readdir(dirPath, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const entry of entries) {
-      if (SKIP_DIR_NAMES.has(entry.name)) continue;
-      if (SKIP_ARTIFACT_PATTERNS.some((re) => re.test(entry.name))) continue;
-      const fullPath = path.join(dirPath, entry.name);
-      if (entry.isDirectory()) {
-        await scanDir(fullPath, convId, depth + 1);
-      } else if (entry.isFile()) {
-        if (q && !entry.name.toLowerCase().includes(q) && !fullPath.toLowerCase().includes(q)) {
-          continue;
-        }
-        try {
-          const stat = await fs.stat(fullPath);
-          const relFromConv = path.relative(path.join(BRAIN_DIR, convId), fullPath);
-          results.push({
-            name: entry.name,
-            path: fullPath,
-            relPath: relFromConv,
-            convId,
-            size: stat.size,
-            mtimeMs: stat.mtimeMs,
-            isDir: false,
-            ext: path.extname(entry.name).toLowerCase()
-          });
-        } catch {
-        }
-      }
-    }
-  }
-  await Promise.all(
-    convDirs.filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => scanDir(path.join(BRAIN_DIR, d.name), d.name, 0))
-  );
-  results.sort((a, b) => b.mtimeMs - a.mtimeMs);
-  return results.slice(0, limit);
-}
-async function listDirectory(dirPath = "", query = "", showHidden = false) {
-  const target = expandHome(dirPath || process.cwd() || os.homedir());
-  let resolvedDir = target;
-  try {
-    const stat = await fs.stat(target);
-    if (!stat.isDirectory()) {
-      resolvedDir = path.dirname(target);
-    }
-  } catch {
-    resolvedDir = os.homedir();
-  }
-  const entries = await fs.readdir(resolvedDir, { withFileTypes: true });
-  const q = query.trim().toLowerCase();
+async function inspectFiles(filePaths) {
+  const seen = /* @__PURE__ */ new Set();
   const items = [];
-  for (const entry of entries) {
-    if (!showHidden && entry.name.startsWith(".")) continue;
-    if (entry.name === ".DS_Store") continue;
-    if (q && !entry.name.toLowerCase().includes(q)) continue;
-    const fullPath = path.join(resolvedDir, entry.name);
-    let size = 0;
-    let mtimeMs = 0;
+  for (const raw of filePaths) {
+    const resolved = expandHome(raw);
+    if (!resolved || seen.has(resolved)) continue;
+    seen.add(resolved);
     try {
-      const s = await fs.stat(fullPath);
-      size = s.size;
-      mtimeMs = s.mtimeMs;
+      const stat = await fs.stat(resolved);
+      const isDir = stat.isDirectory();
+      const parentName = path.basename(path.dirname(resolved));
+      items.push({
+        name: path.basename(resolved) || resolved,
+        path: resolved,
+        parentName,
+        size: isDir ? 0 : stat.size,
+        isDir,
+        ext: isDir ? "" : path.extname(resolved).toLowerCase(),
+        exists: true
+      });
     } catch {
+      items.push({
+        name: path.basename(resolved) || raw,
+        path: resolved,
+        parentName: "",
+        size: 0,
+        isDir: false,
+        ext: path.extname(resolved).toLowerCase(),
+        exists: false
+      });
     }
-    items.push({
-      name: entry.name,
-      path: fullPath,
-      size,
-      mtimeMs,
-      isDir: entry.isDirectory(),
-      ext: entry.isDirectory() ? "" : path.extname(entry.name).toLowerCase()
-    });
   }
-  items.sort((a, b) => {
-    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
-    return a.name.localeCompare(b.name, void 0, { numeric: true, sensitivity: "base" });
-  });
-  const parts = resolvedDir.split(path.sep).filter(Boolean);
-  const breadcrumbs = [{ label: "/", path: "/" }];
-  let acc = "";
-  for (const part of parts) {
-    acc += `/${part}`;
-    breadcrumbs.push({ label: part, path: acc });
-  }
-  return {
-    currentDir: resolvedDir,
-    parentDir: path.dirname(resolvedDir) !== resolvedDir ? path.dirname(resolvedDir) : null,
-    breadcrumbs,
-    items: items.slice(0, 300)
-  };
+  return items;
 }
 async function revealInFinder(targetPath) {
   const { resolved } = await ensureExists(targetPath);
@@ -21740,7 +21655,7 @@ async function copyFileToClipboard(targetPath) {
 var server = new McpServer(
   {
     name: "agy-mac-finder",
-    version: "1.0.0"
+    version: "1.1.0"
   },
   {
     capabilities: {
@@ -21750,11 +21665,11 @@ var server = new McpServer(
   }
 );
 server.registerResource(
-  "agy-mac-finder-app",
+  "agy-mac-finder-bar",
   APP_URI,
   {
-    title: "AGY Mac Finder",
-    description: "macOS-native file and Antigravity artifact panel with Reveal in Finder, Open directly, and Copy file.",
+    title: "AGY Mac Finder Action Bar",
+    description: "Inline macOS file action bar for Reveal in Finder, Open directly, and Copy File.",
     mimeType: "text/html;profile=mcp-app",
     _meta: {
       ui: {
@@ -21775,96 +21690,33 @@ server.registerResource(
     };
   }
 );
-var PANE_META = {
-  ui: { resourceUri: APP_URI },
-  "com.google.antigravity/ui": {
-    entrypoints: [
-      { type: "aux_pane", title: "AGY Mac Finder" },
-      { type: "global", title: "AGY Mac Finder" }
-    ]
-  }
+var INLINE_META = {
+  ui: { resourceUri: APP_URI }
 };
 var APP_ONLY_META = {
   ui: { visibility: ["app"] }
 };
 server.registerTool(
-  "open_mac_finder",
+  "show_file_actions",
   {
-    title: "AGY Mac Finder",
-    description: "Open AGY Mac Finder side panel to browse recent Antigravity artifacts and local files with Reveal in Finder, Open directly, and Copy file to clipboard.",
+    title: "Show File Actions",
+    description: "Render a compact inline macOS action bar in chat for one or more local files with one-click Reveal in Finder, Open directly, and Copy file buttons.",
     inputSchema: {
-      path: external_exports.string().optional().describe("Optional file or directory path to focus"),
-      tab: external_exports.enum(["artifacts", "files"]).optional().describe("Initial tab: artifacts or files")
+      files: external_exports.array(external_exports.string()).min(1).max(20).describe("Absolute paths (or file:// URIs) of the files/folders to operate on")
     },
-    _meta: PANE_META
+    _meta: INLINE_META
   },
-  async ({ path: initialPath, tab } = {}) => {
-    const [artifacts, dirListing] = await Promise.all([
-      listRecentArtifacts("", 80),
-      listDirectory(initialPath || process.cwd() || os.homedir())
-    ]);
-    const home = os.homedir();
-    const shortcuts = [
-      { label: "\u5F53\u524D\u5DE5\u4F5C\u533A", path: process.cwd() || home },
-      { label: "Brain \u4EA7\u7269", path: BRAIN_DIR },
-      { label: "\u684C\u9762", path: path.join(home, "Desktop") },
-      { label: "\u4E0B\u8F7D", path: path.join(home, "Downloads") },
-      { label: "\u4E3B\u76EE\u5F55", path: home }
-    ];
-    const payload = {
-      initialTab: tab || (initialPath ? "files" : "artifacts"),
-      focusPath: initialPath ? expandHome(initialPath) : "",
-      artifacts,
-      directory: dirListing,
-      shortcuts
-    };
+  async ({ files }) => {
+    const items = await inspectFiles(files);
+    const names = items.map((i) => i.name).join(", ");
     return {
       content: [
         {
           type: "text",
-          text: `AGY Mac Finder \u5DF2\u6253\u5F00\uFF08\u5171\u53D1\u73B0 ${artifacts.length} \u4E2A\u8FD1\u671F\u4EA7\u7269\u6587\u4EF6\uFF09\u3002`
+          text: `\u5DF2\u4E3A ${names} \u5C55\u793A\u5FEB\u6377\u64CD\u4F5C\u6761\uFF08\u5728\u8BBF\u8FBE\u4E2D\u6253\u5F00 / \u76F4\u63A5\u6253\u5F00 / \u76F4\u63A5\u590D\u5236\uFF09\u3002`
         }
       ],
-      structuredContent: payload
-    };
-  }
-);
-server.registerTool(
-  "app_list_artifacts",
-  {
-    title: "List Recent Artifacts",
-    description: "List recent artifact files under ~/.gemini/antigravity/brain.",
-    inputSchema: {
-      query: external_exports.string().optional(),
-      limit: external_exports.number().int().min(1).max(200).optional()
-    },
-    _meta: APP_ONLY_META
-  },
-  async ({ query = "", limit = 80 } = {}) => {
-    const artifacts = await listRecentArtifacts(query, limit);
-    return {
-      content: [{ type: "text", text: `${artifacts.length} artifacts` }],
-      structuredContent: { artifacts }
-    };
-  }
-);
-server.registerTool(
-  "app_list_directory",
-  {
-    title: "List Directory",
-    description: "List files and folders in a local directory.",
-    inputSchema: {
-      dirPath: external_exports.string().optional(),
-      query: external_exports.string().optional(),
-      showHidden: external_exports.boolean().optional()
-    },
-    _meta: APP_ONLY_META
-  },
-  async ({ dirPath = "", query = "", showHidden = false } = {}) => {
-    const directory = await listDirectory(dirPath, query, showHidden);
-    return {
-      content: [{ type: "text", text: `${directory.items.length} items in ${directory.currentDir}` }],
-      structuredContent: { directory }
+      structuredContent: { items }
     };
   }
 );
@@ -21881,7 +21733,7 @@ server.registerTool(
   async ({ filePath }) => {
     const resolved = await revealInFinder(filePath);
     return {
-      content: [{ type: "text", text: `\u5DF2\u5728\u8BBF\u8FBE\u4E2D\u5B9A\u4F4D\uFF1A${path.basename(resolved)}` }],
+      content: [{ type: "text", text: `\u5DF2\u5728\u8BBF\u8FBE\u4E2D\u6253\u5F00\uFF1A${path.basename(resolved)}` }],
       structuredContent: { ok: true, path: resolved }
     };
   }
@@ -21917,7 +21769,7 @@ server.registerTool(
   async ({ filePath }) => {
     const resolved = await copyFileToClipboard(filePath);
     return {
-      content: [{ type: "text", text: `\u5DF2\u590D\u5236\u6587\u4EF6\uFF1A${path.basename(resolved)}\uFF08\u53EF\u76F4\u63A5 \u2318V \u7C98\u8D34\uFF09` }],
+      content: [{ type: "text", text: `\u5DF2\u590D\u5236\u6587\u4EF6\uFF08\u53EF\u76F4\u63A5 \u2318V \u7C98\u8D34\uFF09` }],
       structuredContent: { ok: true, path: resolved, name: path.basename(resolved) }
     };
   }

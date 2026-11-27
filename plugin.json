@@ -1,14 +1,14 @@
 {
   "name": "agy-mac-finder",
   "displayName": "AGY Mac Finder",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "homepage": "https://github.com/ztzzhi/agy-mac-finder",
   "repository": "https://github.com/ztzzhi/agy-mac-finder",
-  "description": "macOS Antigravity 专用访达直连插件：在侧边栏浏览反重力产物与本地文件，一键在访达中打开、直接打开或直接复制文件到剪贴板。",
+  "description": "macOS Antigravity 专用内联文件操作条：AI 生成或更新文件后直接在对话中展示「在访达中打开 / 直接打开 / 直接复制」一键按钮。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
-    "打开 AGY Mac Finder 查看最近生成的产物文档",
-    "在 AGY Mac Finder 中浏览当前项目目录",
-    "用 AGY Mac Finder 定位刚才生成的 Markdown 文件"
+    "给刚才生成的文档显示访达操作条",
+    "把当前项目 README.md 显示快捷打开和复制按钮",
+    "帮我定位并复制刚才更新的 Markdown 文件"
   ]
 }

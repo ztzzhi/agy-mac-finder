@@ -4,7 +4,7 @@ import {
   applyHostStyleVariables,
 } from '@modelcontextprotocol/ext-apps';
 
-const app = new App({ name: 'AGY Mac Finder', version: '1.0.0' }, {});
+const app = new App({ name: 'AGY Mac Finder', version: '1.1.0' }, {});
 
 const ICONS = {
   finder:
@@ -13,6 +13,8 @@ const ICONS = {
     '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5H3.8A1.3 1.3 0 0 0 2.5 4.8v7.4a1.3 1.3 0 0 0 1.3 1.3h7.4a1.3 1.3 0 0 0 1.3-1.3V9.5"/><path d="M9.5 2.5h4v4"/><path d="M13.5 2.5 7.5 8.5"/></svg>',
   copy:
     '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M3.5 10.5H3A1.5 1.5 0 0 1 1.5 9V3A1.5 1.5 0 0 1 3 1.5h6A1.5 1.5 0 0 1 10.5 3v.5"/></svg>',
+  check:
+    '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3.5 8.5 3 3 6-6.5"/></svg>',
   folder:
     '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M2.5 5.5A2 2 0 0 1 4.5 3.5h3.7a2 2 0 0 1 1.5.68l1.1 1.32h4.7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-9z"/></svg>',
   markdown:
@@ -25,67 +27,13 @@ const ICONS = {
     '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 3h5.8L15 6.7V15.5a1.5 1.5 0 0 1-1.5 1.5h-8A1.5 1.5 0 0 1 4 15.5v-11A1.5 1.5 0 0 1 5.5 3z"/><path d="M11 3v4h4"/></svg>',
 };
 
-const state = {
-  tab: 'artifacts',
-  query: '',
-  artifacts: [],
-  directory: { currentDir: '', parentDir: null, breadcrumbs: [], items: [] },
-  shortcuts: [],
-  showHidden: false,
-  loading: false,
-  selectedPath: '',
-  toastTimer: null,
-};
-
-const els = {
-  tabArtifacts: document.getElementById('tab-artifacts'),
-  tabFiles: document.getElementById('tab-files'),
-  artifactCount: document.getElementById('artifact-count'),
-  refreshBtn: document.getElementById('btn-refresh'),
-  searchInput: document.getElementById('search-input'),
-  quickPathInput: document.getElementById('quick-path-input'),
-  quickFinderBtn: document.getElementById('quick-finder'),
-  quickOpenBtn: document.getElementById('quick-open'),
-  quickCopyBtn: document.getElementById('quick-copy'),
-  dirSection: document.getElementById('dir-section'),
-  upBtn: document.getElementById('btn-up'),
-  breadcrumbs: document.getElementById('breadcrumbs'),
-  hiddenToggle: document.getElementById('toggle-hidden'),
-  shortcutsBar: document.getElementById('shortcuts-bar'),
-  list: document.getElementById('file-list'),
-  toast: document.getElementById('toast'),
-};
-
-function showToast(msg, isError = false) {
-  els.toast.textContent = msg;
-  els.toast.className = `toast show ${isError ? 'error' : 'ok'}`;
-  clearTimeout(state.toastTimer);
-  state.toastTimer = setTimeout(() => {
-    els.toast.classList.remove('show');
-  }, 2400);
-}
+const root = document.getElementById('root');
 
 function formatSize(bytes) {
   if (!bytes) return '';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatRelativeTime(ms) {
-  if (!ms) return '';
-  const diffSec = Math.floor((Date.now() - ms) / 1000);
-  if (diffSec < 60) return '刚刚';
-  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`;
-  const d = new Date(ms);
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const sameDay =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-  if (sameDay) return `今天 ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function getFileVisual(item) {
@@ -101,281 +49,136 @@ function getFileVisual(item) {
   return { icon: ICONS.file, tone: 'file' };
 }
 
-async function runAction(toolName, args, successFallback) {
-  try {
-    const res = await app.callServerTool({ name: toolName, arguments: args });
-    if (res?.isError) {
-      const errText = res.content?.[0]?.text || '操作失败';
-      showToast(errText, true);
-      return null;
-    }
-    const msg = res?.content?.[0]?.text || successFallback;
-    if (msg) showToast(msg, false);
-    return res?.structuredContent || null;
-  } catch (err) {
-    showToast(err?.message || '调用失败', true);
-    return null;
-  }
-}
-
-async function reloadCurrentTab() {
-  state.loading = true;
-  els.refreshBtn.classList.add('spinning');
-  render();
-  try {
-    if (state.tab === 'artifacts') {
-      const res = await app.callServerTool({
-        name: 'app_list_artifacts',
-        arguments: { query: state.query, limit: 80 },
-      });
-      if (res?.structuredContent?.artifacts) {
-        state.artifacts = res.structuredContent.artifacts;
-      }
-    } else {
-      const res = await app.callServerTool({
-        name: 'app_list_directory',
-        arguments: {
-          dirPath: state.directory.currentDir,
-          query: state.query,
-          showHidden: state.showHidden,
-        },
-      });
-      if (res?.structuredContent?.directory) {
-        state.directory = res.structuredContent.directory;
-      }
-    }
-  } catch (err) {
-    showToast(err?.message || '刷新失败', true);
-  } finally {
-    state.loading = false;
-    els.refreshBtn.classList.remove('spinning');
-    render();
-  }
-}
-
-async function openDirectory(dirPath) {
-  state.tab = 'files';
-  state.directory.currentDir = dirPath;
-  await reloadCurrentTab();
-}
-
-function renderShortcuts() {
-  els.shortcutsBar.innerHTML = '';
-  for (const s of state.shortcuts) {
-    const btn = document.createElement('button');
-    btn.className = 'chip';
-    btn.textContent = s.label;
-    btn.title = s.path;
-    btn.onclick = () => openDirectory(s.path);
-    els.shortcutsBar.appendChild(btn);
-  }
-}
-
-function renderBreadcrumbs() {
-  els.breadcrumbs.innerHTML = '';
-  const crumbs = state.directory.breadcrumbs || [];
-  const visible = crumbs.length > 5 ? [{ label: '…', path: null }, ...crumbs.slice(-4)] : crumbs;
-  visible.forEach((c, idx) => {
-    if (idx > 0) {
-      const sep = document.createElement('span');
-      sep.className = 'crumb-sep';
-      sep.textContent = '/';
-      els.breadcrumbs.appendChild(sep);
-    }
-    const btn = document.createElement('button');
-    btn.className = 'crumb';
-    btn.textContent = c.label;
-    if (c.path) {
-      btn.title = c.path;
-      btn.onclick = () => openDirectory(c.path);
-    } else {
-      btn.disabled = true;
-    }
-    els.breadcrumbs.appendChild(btn);
-  });
-}
-
-function createActionButton(iconSvg, label, title, primary, onClick) {
+function makeActionBtn(iconSvg, label, doneLabel, primary, onTrigger) {
   const btn = document.createElement('button');
   btn.className = `act-btn${primary ? ' primary' : ''}`;
-  btn.title = title;
-  btn.innerHTML = `<span class="btn-ico">${iconSvg}</span><span>${label}</span>`;
-  btn.onclick = (e) => {
-    e.stopPropagation();
-    onClick();
+  const defaultHtml = `<span class="ico">${iconSvg}</span><span>${label}</span>`;
+  btn.innerHTML = defaultHtml;
+
+  let timer = null;
+  btn.onclick = async () => {
+    btn.disabled = true;
+    try {
+      const ok = await onTrigger();
+      if (ok) {
+        btn.classList.add('done');
+        btn.innerHTML = `<span class="ico">${ICONS.check}</span><span>${doneLabel}</span>`;
+      } else {
+        btn.classList.add('err');
+        btn.innerHTML = `<span>失败</span>`;
+      }
+    } finally {
+      btn.disabled = false;
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        btn.classList.remove('done', 'err');
+        btn.innerHTML = defaultHtml;
+      }, 1500);
+    }
   };
   return btn;
 }
 
-function render() {
-  els.tabArtifacts.classList.toggle('active', state.tab === 'artifacts');
-  els.tabFiles.classList.toggle('active', state.tab === 'files');
-  els.artifactCount.textContent = state.artifacts.length > 0 ? String(state.artifacts.length) : '';
-  els.dirSection.style.display = state.tab === 'files' ? 'flex' : 'none';
-
-  if (state.tab === 'files') {
-    els.upBtn.disabled = !state.directory.parentDir;
-    renderBreadcrumbs();
+async function callAction(toolName, filePath) {
+  try {
+    const res = await app.callServerTool({ name: toolName, arguments: { filePath } });
+    return !res?.isError;
+  } catch {
+    return false;
   }
+}
 
-  const items = state.tab === 'artifacts' ? state.artifacts : state.directory.items;
-
-  if (state.loading && items.length === 0) {
-    els.list.innerHTML = '<div class="empty">正在扫描本地文件...</div>';
-    return;
-  }
-
+function render(items) {
+  root.innerHTML = '';
   if (!items || items.length === 0) {
-    els.list.innerHTML = '<div class="empty">没有找到匹配的文件</div>';
+    root.innerHTML = '<div class="loading">等待文件信息...</div>';
     return;
   }
 
-  els.list.innerHTML = '';
   for (const item of items) {
     const row = document.createElement('div');
-    row.className = `row${state.selectedPath === item.path ? ' selected' : ''}`;
+    row.className = 'bar';
 
     const visual = getFileVisual(item);
-    const iconBox = document.createElement('div');
-    iconBox.className = `file-icon ${visual.tone}`;
-    iconBox.innerHTML = visual.icon;
+    const left = document.createElement('div');
+    left.className = 'left';
+    left.title = item.path;
 
-    const main = document.createElement('div');
-    main.className = 'row-main';
-    main.title = item.path;
-    main.onclick = () => {
-      state.selectedPath = item.path;
-      if (item.isDir) {
-        openDirectory(item.path);
-      } else {
-        els.quickPathInput.value = item.path;
-        render();
-      }
-    };
-    main.ondblclick = () => {
-      if (!item.isDir) {
-        runAction('app_open_file', { filePath: item.path }, '已直接打开');
-      }
-    };
+    const iconEl = document.createElement('div');
+    iconEl.className = `file-icon ${visual.tone}`;
+    iconEl.innerHTML = visual.icon;
 
-    const titleLine = document.createElement('div');
-    titleLine.className = 'row-title';
-    titleLine.textContent = item.name;
+    const info = document.createElement('div');
+    info.className = 'info';
 
-    const metaLine = document.createElement('div');
-    metaLine.className = 'row-meta';
-    const metaParts = [];
-    if (state.tab === 'artifacts' && item.convId) {
-      metaParts.push(`#${item.convId.slice(0, 8)}`);
+    const nameEl = document.createElement('div');
+    nameEl.className = 'name';
+    nameEl.textContent = item.name;
+
+    const metaEl = document.createElement('div');
+    metaEl.className = 'meta';
+    if (!item.exists) {
+      metaEl.textContent = '文件不存在';
+      metaEl.classList.add('missing');
+    } else {
+      const parts = [];
+      if (item.size) parts.push(formatSize(item.size));
+      if (item.parentName) parts.push(item.parentName);
+      metaEl.textContent = parts.join(' · ');
     }
-    if (!item.isDir && item.size) metaParts.push(formatSize(item.size));
-    if (item.mtimeMs) metaParts.push(formatRelativeTime(item.mtimeMs));
-    metaLine.textContent = metaParts.join(' · ');
 
-    main.appendChild(titleLine);
-    main.appendChild(metaLine);
+    info.appendChild(nameEl);
+    if (metaEl.textContent) info.appendChild(metaEl);
+    left.appendChild(iconEl);
+    left.appendChild(info);
 
     const actions = document.createElement('div');
-    actions.className = 'row-actions';
-    actions.appendChild(
-      createActionButton(ICONS.finder, '访达', '在访达中打开', false, () =>
-        runAction('app_reveal_in_finder', { filePath: item.path }, '已在访达中打开')
-      )
+    actions.className = 'actions';
+
+    const btnFinder = makeActionBtn(
+      ICONS.finder,
+      '在访达中打开',
+      '已定位',
+      false,
+      () => callAction('app_reveal_in_finder', item.path)
     );
-    actions.appendChild(
-      createActionButton(ICONS.open, '打开', '使用默认应用直接打开', false, () =>
-        runAction('app_open_file', { filePath: item.path }, '已直接打开')
-      )
+    const btnOpen = makeActionBtn(
+      ICONS.open,
+      '直接打开',
+      '已打开',
+      false,
+      () => callAction('app_open_file', item.path)
     );
-    actions.appendChild(
-      createActionButton(ICONS.copy, '复制', '直接复制文件到剪贴板（可 ⌘V 粘贴）', true, () =>
-        runAction('app_copy_file', { filePath: item.path }, '已复制文件')
-      )
+    const btnCopy = makeActionBtn(
+      ICONS.copy,
+      '直接复制',
+      '已复制',
+      true,
+      () => callAction('app_copy_file', item.path)
     );
 
-    row.appendChild(iconBox);
-    row.appendChild(main);
+    if (!item.exists) {
+      btnFinder.disabled = true;
+      btnOpen.disabled = true;
+      btnCopy.disabled = true;
+    }
+
+    actions.appendChild(btnFinder);
+    actions.appendChild(btnOpen);
+    actions.appendChild(btnCopy);
+
+    row.appendChild(left);
     row.appendChild(actions);
-    els.list.appendChild(row);
+    root.appendChild(row);
   }
 }
-
-els.tabArtifacts.onclick = () => {
-  state.tab = 'artifacts';
-  reloadCurrentTab();
-};
-
-els.tabFiles.onclick = () => {
-  state.tab = 'files';
-  reloadCurrentTab();
-};
-
-els.refreshBtn.onclick = () => reloadCurrentTab();
-
-let searchDebounce = null;
-els.searchInput.oninput = (e) => {
-  state.query = e.target.value;
-  clearTimeout(searchDebounce);
-  searchDebounce = setTimeout(() => reloadCurrentTab(), 160);
-};
-
-els.upBtn.onclick = () => {
-  if (state.directory.parentDir) {
-    openDirectory(state.directory.parentDir);
-  }
-};
-
-els.hiddenToggle.onchange = (e) => {
-  state.showHidden = e.target.checked;
-  reloadCurrentTab();
-};
-
-function getQuickPath() {
-  const val = els.quickPathInput.value.trim();
-  if (!val) {
-    showToast('请先点选下方文件，或粘贴文件路径', true);
-    return null;
-  }
-  return val;
-}
-
-els.quickFinderBtn.onclick = () => {
-  const p = getQuickPath();
-  if (p) runAction('app_reveal_in_finder', { filePath: p }, '已在访达中打开');
-};
-
-els.quickOpenBtn.onclick = () => {
-  const p = getQuickPath();
-  if (p) runAction('app_open_file', { filePath: p }, '已直接打开');
-};
-
-els.quickCopyBtn.onclick = () => {
-  const p = getQuickPath();
-  if (p) runAction('app_copy_file', { filePath: p }, '已复制文件');
-};
 
 app.ontoolinput = () => {
-  state.loading = true;
-  render();
+  root.innerHTML = '<div class="loading">准备操作条...</div>';
 };
 
 app.ontoolresult = (result) => {
-  const data = result?.structuredContent;
-  state.loading = false;
-  if (data) {
-    state.tab = data.initialTab || 'artifacts';
-    if (data.focusPath) {
-      els.quickPathInput.value = data.focusPath;
-      state.selectedPath = data.focusPath;
-    }
-    if (Array.isArray(data.artifacts)) state.artifacts = data.artifacts;
-    if (data.directory) state.directory = data.directory;
-    if (Array.isArray(data.shortcuts)) {
-      state.shortcuts = data.shortcuts;
-      renderShortcuts();
-    }
-  }
-  render();
+  render(result?.structuredContent?.items || []);
 };
 
 app.onhostcontextchanged = (ctx) => {
