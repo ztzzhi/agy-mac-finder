@@ -32,5 +32,21 @@ else
   git clone --depth 1 "${REPO_URL}" "${TARGET_DIR}"
 fi
 
-echo "✅ Installed to ${TARGET_DIR}"
-echo "👉 Open Antigravity, click '+' in the side pane (or left sidebar), and select 'AGY Mac Finder'."
+echo "✅ 已安装到 ${TARGET_DIR}"
+
+LS_ADDR="${ANTIGRAVITY_LS_ADDRESS:-localhost:5387}"
+if [[ -n "${ANTIGRAVITY_CSRF_TOKEN:-}" ]]; then
+  if curl -sf -X POST \
+    -H "Content-Type: application/json" \
+    -H "x-codeium-csrf-token: ${ANTIGRAVITY_CSRF_TOKEN}" \
+    -d '{}' \
+    "http://${LS_ADDR}/exa.language_server_pb.LanguageServerService/RefreshMcpServers" >/dev/null 2>&1; then
+    echo "🔄 已自动刷新 Antigravity MCP 服务（无需重启，也无需新开会话）"
+    echo "👉 直接在当前对话发送下一条消息即可体验，例如：「给刚才生成的文档显示访达操作条」"
+    exit 0
+  fi
+fi
+
+echo "💡 无需重启 Antigravity，也无需新开会话："
+echo "   1. 在 Antigravity 的「MCP Servers」设置页点击一次「Refresh」"
+echo "   2. 回到当前对话发送下一条消息即可生效（例如：「给刚才生成的文档显示访达操作条」）"

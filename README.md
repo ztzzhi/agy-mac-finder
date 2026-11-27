@@ -44,37 +44,44 @@
 
 ---
 
-## 安装方式（支持手动安装 & 让 AI 一键安装）
+## 安装方式
 
 > 前置要求：macOS + Node.js `>= 20`（`dist/` 已预构建为零依赖单文件，无需 `npm install`）
 
-### 方式一：让 Antigravity AI 一句话帮你装
+### 方式一：官方 CLI 一键安装（推荐）
 
-直接把下面这句话发给 Antigravity：
-
-```text
-帮我把 https://github.com/ztzzhi/agy-mac-finder 克隆安装到 ~/.gemini/config/plugins/agy-mac-finder 并启用
-```
-
-### 方式二：终端一行命令安装
-
-```bash
-git clone --depth 1 https://github.com/ztzzhi/agy-mac-finder.git ~/.gemini/config/plugins/agy-mac-finder
-```
-
-或使用 Antigravity CLI：
+如果你已经在终端安装了 Antigravity CLI，最省心的方式是直接用官方命令安装——自动走标准插件生命周期管理，后续启停和更新都更规范：
 
 ```bash
 agy plugin install https://github.com/ztzzhi/agy-mac-finder
 ```
 
-### 方式三：手动下载 ZIP 安装
+### 方式二：直接让 Antigravity AI 帮你装（免重启即用）
 
-1. 点击右上角 **Code → Download ZIP** 并解压；
-2. 执行：
-   ```bash
-   chmod +x scripts/install.sh && ./scripts/install.sh
-   ```
+不想敲命令的话，直接把下面这句话发给 Antigravity，AI 会帮你克隆并顺手刷新 MCP 服务：
+
+```text
+帮我把 https://github.com/ztzzhi/agy-mac-finder 克隆安装到 ~/.gemini/config/plugins/agy-mac-finder，并调用 RefreshMcpServers 刷新 MCP 配置，让插件无需重启即刻生效
+```
+
+### 方式三：终端 `git clone` 或手动下载 ZIP
+
+```bash
+git clone --depth 1 https://github.com/ztzzhi/agy-mac-finder.git ~/.gemini/config/plugins/agy-mac-finder
+```
+
+或者点击右上角 **Code → Download ZIP** 解压后执行安装脚本（在 Antigravity 内置终端执行时会自动刷新 MCP）：
+
+```bash
+chmod +x scripts/install.sh && ./scripts/install.sh
+```
+
+---
+
+## 装完如何立刻生效？（不用重启、不用新开会话）
+
+- **不用重启 Antigravity**：通过方式二（AI 安装）或在 Antigravity 内置终端运行 `./scripts/install.sh` 会自动触发 MCP 热刷新；如果是在系统外部终端（Terminal / iTerm2）里用 `git clone` 安装的，只需在 Antigravity 的 **MCP Servers** 设置里点一下 **Refresh** 即可。
+- **不用新开会话**：AI 在执行安装的那一轮里还看不到刚装好的工具，这是正常现象——**直接在当前对话里发下一条消息**（比如「给刚才生成的文档显示访达操作条」），工具和规则就会自动生效。
 
 ---
 
