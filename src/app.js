@@ -137,21 +137,21 @@ function render(items) {
 
     const btnFinder = makeActionBtn(
       ICONS.finder,
-      '在访达中打开',
+      '访达中打开',
       '已定位',
       false,
       () => callAction('app_reveal_in_finder', item.path)
     );
     const btnOpen = makeActionBtn(
       ICONS.open,
-      '直接打开',
+      '打开',
       '已打开',
       false,
       () => callAction('app_open_file', item.path)
     );
     const btnCopy = makeActionBtn(
       ICONS.copy,
-      '一键复制',
+      '复制',
       '已复制',
       true,
       () => callAction('app_copy_file', item.path)

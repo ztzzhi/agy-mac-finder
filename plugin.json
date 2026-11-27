@@ -4,7 +4,7 @@
   "version": "1.1.0",
   "homepage": "https://github.com/ztzzhi/agy-mac-finder",
   "repository": "https://github.com/ztzzhi/agy-mac-finder",
-  "description": "macOS Antigravity 专用内联文件操作条：AI 生成或更新文件后直接在对话中展示「在访达中打开 / 直接打开 / 一键复制」按钮。",
+  "description": "macOS Antigravity 专用内联文件操作条：AI 生成或更新文件后直接在对话中展示「访达中打开 / 打开 / 复制」按钮。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "给刚才生成的文档显示访达操作条",
