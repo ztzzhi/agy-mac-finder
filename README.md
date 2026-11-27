@@ -16,6 +16,10 @@
   <img alt="License" src="https://img.shields.io/badge/license-MIT-6B7280?style=flat-square" />
 </p>
 
+<p align="center">
+  <img src="assets/preview-hero.png" alt="AGY Mac Finder 对话内联文件操作条演示" width="100%" />
+</p>
+
 ---
 
 ## 为什么做这个插件？
@@ -31,6 +35,12 @@
 | **访达中打开** | `open -R <path>` | 唤起 macOS Finder 并高亮选中该文件 |
 | **打开** | `open <path>` | 使用系统默认程序打开（如 Typora / Preview / VS Code） |
 | **复制** | AppleScript `POSIX file` | 将**真实文件对象**写入剪贴板，直接在微信、飞书、访达、邮件里 `⌘V` 粘贴发送 |
+
+### 自适应明暗主题 & 即时状态反馈
+
+<p align="center">
+  <img src="assets/preview-themes.png" alt="Light Mode 与 Dark Mode 主题对比" width="100%" />
+</p>
 
 ---
 
