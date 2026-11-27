@@ -56,6 +56,10 @@
 帮我把 https://github.com/ztzzhi/agy-mac-finder 克隆安装到 ~/.gemini/config/plugins/agy-mac-finder，并调用 RefreshMcpServers 刷新 MCP 配置，让插件无需重启即刻生效
 ```
 
+<p align="center">
+  <img src="assets/preview-install.png" alt="AGY Mac Finder 一句话免重启安装演示" width="100%" />
+</p>
+
 ### 方式二：终端 `git clone` 或手动下载 ZIP
 
 ```bash
