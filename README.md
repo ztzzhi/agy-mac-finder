@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>macOS 专用 Google Antigravity 对话内联文件操作条</strong><br/>
-  不占侧边栏、不跳转页面——AI 生成或更新文件后，直接在对话流中提供 <b>在访达中打开</b> · <b>直接打开</b> · <b>直接复制</b> 一键操作
+  不占侧边栏、不跳转页面——AI 生成或更新文件后，直接在对话流中提供 <b>在访达中打开</b> · <b>直接打开</b> · <b>一键复制</b> 操作
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 | :--- | :--- | :--- |
 | **在访达中打开** | `open -R <path>` | 唤起 macOS Finder 并高亮选中该文件 |
 | **直接打开** | `open <path>` | 使用系统默认程序打开（如 Typora / Preview / VS Code） |
-| **直接复制** | AppleScript `POSIX file` | 将**真实文件对象**写入剪贴板，直接在微信、飞书、访达、邮件里 `⌘V` 粘贴发送 |
+| **一键复制** | AppleScript `POSIX file` | 将**真实文件对象**写入剪贴板，直接在微信、飞书、访达、邮件里 `⌘V` 粘贴发送 |
 
 ---
 

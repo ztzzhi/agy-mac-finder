@@ -21713,7 +21713,7 @@ server.registerTool(
       content: [
         {
           type: "text",
-          text: `\u5DF2\u4E3A ${names} \u5C55\u793A\u5FEB\u6377\u64CD\u4F5C\u6761\uFF08\u5728\u8BBF\u8FBE\u4E2D\u6253\u5F00 / \u76F4\u63A5\u6253\u5F00 / \u76F4\u63A5\u590D\u5236\uFF09\u3002`
+          text: `\u5DF2\u4E3A ${names} \u5C55\u793A\u5FEB\u6377\u64CD\u4F5C\u6761\uFF08\u5728\u8BBF\u8FBE\u4E2D\u6253\u5F00 / \u76F4\u63A5\u6253\u5F00 / \u4E00\u952E\u590D\u5236\uFF09\u3002`
         }
       ],
       structuredContent: { items }

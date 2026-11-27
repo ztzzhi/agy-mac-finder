@@ -151,7 +151,7 @@ function render(items) {
     );
     const btnCopy = makeActionBtn(
       ICONS.copy,
-      '直接复制',
+      '一键复制',
       '已复制',
       true,
       () => callAction('app_copy_file', item.path)

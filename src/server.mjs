@@ -175,7 +175,7 @@ server.registerTool(
       content: [
         {
           type: 'text',
-          text: `已为 ${names} 展示快捷操作条（在访达中打开 / 直接打开 / 直接复制）。`,
+          text: `已为 ${names} 展示快捷操作条（在访达中打开 / 直接打开 / 一键复制）。`,
         },
       ],
       structuredContent: { items },
