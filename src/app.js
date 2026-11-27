@@ -173,12 +173,43 @@ function render(items) {
   }
 }
 
-app.ontoolinput = () => {
-  root.innerHTML = '<div class="loading">准备操作条...</div>';
+function itemsFromPaths(files) {
+  if (!Array.isArray(files)) return [];
+  return files
+    .filter((f) => typeof f === 'string' && f.trim())
+    .map((raw) => {
+      const clean = raw.trim().replace(/^file:\/\//, '');
+      const parts = clean.split('/').filter(Boolean);
+      const name = parts[parts.length - 1] || clean;
+      const parentName = parts.length > 1 ? parts[parts.length - 2] : '';
+      const dot = name.lastIndexOf('.');
+      const ext = dot > 0 ? name.slice(dot).toLowerCase() : '';
+      return { name, path: clean, parentName, size: 0, isDir: false, ext, exists: true };
+    });
+}
+
+let lastItems = [];
+
+app.ontoolinput = (params) => {
+  const fromArgs = itemsFromPaths(params?.arguments?.files);
+  if (fromArgs.length > 0) {
+    lastItems = fromArgs;
+    render(lastItems);
+  } else {
+    root.innerHTML = '<div class="loading">准备操作条...</div>';
+  }
 };
 
 app.ontoolresult = (result) => {
-  render(result?.structuredContent?.items || []);
+  const items = result?.structuredContent?.items;
+  if (Array.isArray(items) && items.length > 0) {
+    lastItems = items;
+    render(lastItems);
+  } else if (lastItems.length > 0) {
+    render(lastItems);
+  } else {
+    render([]);
+  }
 };
 
 app.onhostcontextchanged = (ctx) => {
